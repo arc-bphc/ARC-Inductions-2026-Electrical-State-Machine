@@ -1,1 +1,16 @@
+My Name : KURUVA PUNEETH KUMAR
+MY ID :2026A3PS0441H
+MY PERSONAL EMAIL :puneethkumar9883@gmail.com
+MY COLLEGE MAIL :f20260441@hyderabad.bits-pilani.ac.in
+Tinkercad link : https://www.tinkercad.com/things/hNf5m6NQWqa-trail-of-the-week-flesh-task-1?sharecode=ruzkdiwoVuKhBwoL5LOdsyWu3OGewBQqwER7wcz8EDc
+
+-->Instructions :
+#At standby mode:
+The LCD displays "Awaiting ritual"
+#To  go into Active Monitoring Mode:
+Press power button on the remote
+to switch between the data of gas sensor,photresistor,temperature sensor
+press 1 for displaying toxicity,2 for displaying Ambience,3 for displaying Temperature.
+#If you get into conditions like toxic purge,noctics protocol,cooked or multipleproblems detected
+press the power button again for resetting the alert.
 
