@@ -5,6 +5,9 @@ MY COLLEGE MAIL :f20260441@hyderabad.bits-pilani.ac.in
 Tinkercad link : https://www.tinkercad.com/things/hNf5m6NQWqa-trail-of-the-week-flesh-task-1?sharecode=ruzkdiwoVuKhBwoL5LOdsyWu3OGewBQqwER7wcz8EDc
 
 -->Instructions :
+
+In the first after initiating it will show an error,ignore that and after that it will just work fine.
+
 #At standby mode:
 The LCD displays "Awaiting ritual"
 #To  go into Active Monitoring Mode:
@@ -14,3 +17,5 @@ press 1 for displaying toxicity,2 for displaying Ambience,3 for displaying Tempe
 #If you get into conditions like toxic purge,noctics protocol,cooked or multipleproblems detected
 press the power button again for resetting the alert.
 
+
+In the first one i used nested if elses and later i modified it to switch cases which is way better.
