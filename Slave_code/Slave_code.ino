@@ -1,15 +1,16 @@
 //https://www.tinkercad.com/things/8cChDPvVwJH-glorious-juttuli/editel?returnTo=https%3A%2F%2Fwww.tinkercad.com%2Fdashboard%2Fdesigns%2Fall
-#include <SERVO.h>
+#include <Servo.h>
 #include <Wire.h>
-#define SLAVE_ADDR 9;
-#define ANSWERSIZE  1;
-int servopin=10;, servopos=0,state0=1,state1=0,state2=0,state3=0,state4=0,state5=0;
-int gassensor=A0,photoresistor=A1,buzzer=12,temp=A3;
-int statesending,receiving;
+#define SLAVE_ADDR 9
+#define ANSWERSIZE  1
+int servopin=10, servopos=0,state0=1,state1=0,state2=0,state3=0,state4=0,state5=0;
+int gassensor=A0,photoresistor=A1,buzzer=12,temp=A3,countt=0;
+byte statesending,receiving;
 int gassensorvoltage,photoresistorvoltage,tempvoltage;
-int brightsituation,gassituation,tempsituation;
+int brightsituation=0,gassituation=0,tempsituation=0;
+int counttemp=0;
 float brightness,temperaturec,gas;
-int blackoutcount=0;
+int blackoutcount=0,tempcount=0,gascount=0;
 Servo myservo;
 void setup() {
   // put your setup code here, to run once:
@@ -22,15 +23,19 @@ void setup() {
   pinMode(photoresistor,INPUT);
   pinMode(buzzer,OUTPUT);
   pinMode(temp,INPUT);
+  
 
 }
-void receiveEvent()
+void receiveEvent(int howMany)
 {
-
+if(Wire.available()>0)
+{
+  receiving= Wire.read();
+}
 }
 void requestEvent()
 {
-
+Wire.write(statesending);
 }
 
 
@@ -44,6 +49,10 @@ gas=gassensorvoltage;
 brightness=(100.0/901.0)*(photoresistorvoltage-28);
 if(temperaturec>=45)
 {
+  if(tempsituation==0)
+  {
+    tempcount=tempcount+1;
+  }
   tempsituation=1;
 }
 else if(temperaturec < 45)
@@ -52,8 +61,12 @@ else if(temperaturec < 45)
 }
 if(brightness<=10)
 {
+  if(brightsituation==0)
+  {
+    blackoutcount=blackoutcount+1;
+  }
   brightsituation=1;
-  blackoutcount=blackoutcount+1;
+ 
 }
 else if(brightness>10)
 {
@@ -61,12 +74,85 @@ else if(brightness>10)
 }
 if(gas>180)
 {
+  if(gassituation==0)
+  {
+    gascount=gascount+1;
+  }
   gassituation=1;
 }
 else if(gas<=180)
 {
   gassituation=0;
+  
+}
+if(tempsituation==1 )          
+{
+  
+  if(countt==0)      
+  {
+    countt=1;
+  }
+    statesending=5;
+    myservo.write(180);
+    
+  
+}
+else if(tempsituation==0 && countt==1)   //added the countt variable here to mark the state just atfter high temp, so user will have to first close the servo then only anything else will run on the code.
+{
+  statesending=6;
+   digitalWrite(buzzer,LOW); 
+  
+  if(receiving==22)
+  {
+    countt=0;
+    myservo.write(0);
+    statesending=0;
+     digitalWrite(buzzer,LOW); 
+    
+  }
+}
+if(tempsituation==0 && gassituation==0 && brightsituation==0 && countt==0 && state1==0)
+{
+  statesending=0;
+   digitalWrite(buzzer,LOW); 
+   
+}
+else if(tempsituation==0 && countt==0 && brightsituation==1 && gassituation==1)
+{
+  statesending=7;
+  digitalWrite(buzzer,HIGH);
+  
+}
+if((receiving==12 || receiving==16 || receiving==17) && tempsituation==0 && countt==0)
+{
+  state1=1;
+}
+else 
+{
+  state1=0;
 }
 
+if(state1==1 && tempsituation==0 && countt==0)
+{
+  statesending=1;
+  digitalWrite(buzzer,LOW);
+  if(receiving==16 && gassituation==0 && brightsituation==0)
+  {
+    statesending=gas/2;
+    
+  }
+  if(receiving==17 && gassituation==0 && brightsituation==0)
+  {
+    statesending=temperaturec+100;
+  }
+  if(gassituation==1 && brightsituation==0)
+  {
+    statesending=2;
+  }
+   if(gassituation==0 && brightsituation==1)
+   {
+    statesending=3;
+   }
+}
 
 }
