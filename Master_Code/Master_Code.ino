@@ -55,11 +55,15 @@ if(state==0)
 {
   lcd.setCursor(0,0);
   lcd.print("AWAKENING RITUAL               ");
+  lcd.setCursor(0,1);
+  lcd.print("                                ");
 }
 if(state==5)
 {
   lcd.setCursor(0,0);
   lcd.print("COOKED          ");
+  lcd.setCursor(0,1);
+  lcd.print("                            ");
 }
 if(state==6)
 {
@@ -88,10 +92,10 @@ else
   if(buttoncode==17)
   {
     lcd.setCursor(0,0);
-    lcd.print("Temp (C):       "); 
+    lcd.print("BRIGHTNESS:         "); 
     lcd.setCursor(0,1);
-    lcd.print(state-100);
-    lcd.print("           "); 
+    lcd.print(state);
+    lcd.print("              "); 
   }
   if(buttoncode==16)
   {

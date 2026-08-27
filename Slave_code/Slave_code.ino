@@ -87,7 +87,7 @@ else if(gas<=180)
 }
 if(tempsituation==1 )          
 {
-  
+  digitalWrite(buzzer,LOW);
   if(countt==0)      
   {
     countt=1;
