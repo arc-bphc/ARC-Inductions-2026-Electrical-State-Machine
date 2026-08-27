@@ -23,7 +23,7 @@ void setup() {
   pinMode(photoresistor,INPUT);
   pinMode(buzzer,OUTPUT);
   pinMode(temp,INPUT);
-  
+  myservo.write(0);
 
 }
 void receiveEvent(int howMany)
@@ -143,7 +143,7 @@ if(state1==1 && tempsituation==0 && countt==0)
   }
   if(receiving==17 && gassituation==0 && brightsituation==0)
   {
-    statesending=temperaturec+100;
+    statesending=brightness;
   }
   if(gassituation==1 && brightsituation==0)
   {
