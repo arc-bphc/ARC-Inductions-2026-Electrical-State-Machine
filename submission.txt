@@ -1,0 +1,351 @@
+// Tinkercad Circuit:
+// https://www.tinkercad.com/things/8kTKBVBSFsp-arc?sharecode=9z5Z7BBeVs9sspvs2R37Y0-6XDz043ScNk7gcLNmaCE
+// ==================== MASTER ARDUINO ====================
+
+// your Master code here
+#include <Wire.h>
+#include <Servo.h>
+
+#define SLAVE 8
+
+#define LDR_PIN A0
+#define GAS_PIN A1
+#define TEMP_PIN A2
+
+#define SERVO_PIN 9
+#define PIEZO_PIN 10
+
+Servo servo;
+
+enum State {
+  STANDBY,
+  ACTIVE,
+  GAS_ALERT,
+  BLACKOUT,
+  TEMP_EMERGENCY,
+  MULTI_FAULT
+};
+
+State state = STANDBY;
+
+bool activated = false;
+bool emergency = false;
+bool showGas = false;
+
+int previousLight;
+
+void sendCommand(char command) {
+  Wire.beginTransmission(SLAVE);
+  Wire.write(command);
+  Wire.endTransmission();
+}
+
+float getTemperature() {
+  int raw = analogRead(TEMP_PIN);
+  float voltage = raw * 5.0 / 1023.0;
+  return (voltage - 0.5) * 100.0;
+}
+
+void receiveEvent(int howMany) {
+
+  while (Wire.available()) {
+
+    char command = Wire.read();
+
+    if (command == 'A') {
+      activated = true;
+      state = ACTIVE;
+    }
+
+    else if (command == 'D') {
+      showGas = !showGas;
+    }
+
+    else if (command == 'R') {
+
+      if (emergency) {
+        emergency = false;
+        servo.write(0);
+        state = ACTIVE;
+        sendCommand('A');
+      }
+    }
+  }
+}
+
+void setup() {
+
+  Serial.begin(9600);
+
+  Wire.begin();
+  Wire.onReceive(receiveEvent);
+
+  servo.attach(SERVO_PIN);
+  servo.write(0);
+
+  pinMode(PIEZO_PIN, OUTPUT);
+
+  previousLight = analogRead(LDR_PIN);
+
+  sendCommand('S');
+}
+
+void loop() {
+
+  int light = analogRead(LDR_PIN);
+  int gas = analogRead(GAS_PIN);
+  float temperature = getTemperature();
+
+  Serial.print("Light: ");
+  Serial.print(light);
+
+  Serial.print("  Gas: ");
+  Serial.print(gas);
+
+  Serial.print("  Temperature: ");
+  Serial.println(temperature);
+
+
+  // =====================================
+  // STATE 4 — TEMPERATURE EMERGENCY
+  // =====================================
+
+  if (temperature > 45.0 || emergency) {
+
+    emergency = true;
+    state = TEMP_EMERGENCY;
+
+    servo.write(180);
+
+    noTone(PIEZO_PIN);
+
+    sendCommand('T');
+
+    previousLight = light;
+
+    delay(300);
+    return;
+  }
+
+
+  // =====================================
+  // STATE 0 — STANDBY
+  // =====================================
+
+  if (!activated) {
+
+    state = STANDBY;
+
+    previousLight = light;
+
+    delay(300);
+    return;
+  }
+
+
+  // =====================================
+  // SENSOR CONDITIONS
+  // =====================================
+
+  bool gasAlert = gas > 180;
+
+  bool blackout =
+    (previousLight - light) > 200;
+
+
+  // =====================================
+  // MULTI-FAULT
+  // =====================================
+
+  if (gasAlert && blackout) {
+
+    state = MULTI_FAULT;
+
+    tone(PIEZO_PIN, 1000);
+
+    sendCommand('M');
+  }
+
+
+  // =====================================
+  // STATE 2 — GAS ALERT
+  // =====================================
+
+  else if (state == GAS_ALERT) {
+
+    if (gas < 130) {
+
+      state = ACTIVE;
+
+      noTone(PIEZO_PIN);
+
+      sendCommand('A');
+    }
+
+    else {
+
+      sendCommand('G');
+    }
+  }
+
+
+  else if (gasAlert) {
+
+    state = GAS_ALERT;
+
+    noTone(PIEZO_PIN);
+
+    sendCommand('G');
+  }
+
+
+  // =====================================
+  // STATE 3 — BLACKOUT
+  // =====================================
+
+  else if (blackout) {
+
+    state = BLACKOUT;
+
+    noTone(PIEZO_PIN);
+
+    sendCommand('B');
+  }
+
+
+  // =====================================
+  // STATE 1 — NORMAL
+  // =====================================
+
+  else {
+
+    state = ACTIVE;
+
+    noTone(PIEZO_PIN);
+
+    if (showGas)
+      sendCommand('g');
+    else
+      sendCommand('L');
+  }
+
+
+  previousLight = light;
+
+  delay(300);
+}
+
+
+// ==================== SLAVE ARDUINO ====================
+
+// your Slave code here
+#include <Wire.h>
+#include <LiquidCrystal.h>
+#include <IRremote.h>
+
+#define IR_PIN 8
+#define MASTER 9
+
+LiquidCrystal lcd(7, 6, 5, 4, 3, 2);
+
+void setup() {
+  lcd.begin(16, 2);
+
+  // Slave I2C address = 8
+  Wire.begin(8);
+  Wire.onReceive(receiveEvent);
+
+  // IR receiver
+  IrReceiver.begin(IR_PIN, ENABLE_LED_FEEDBACK);
+
+  lcd.clear();
+  lcd.print("AWAITING RITUAL");
+}
+
+void loop() {
+
+  if (IrReceiver.decode()) {
+
+    unsigned long code =
+      IrReceiver.decodedIRData.decodedRawData;
+
+    // Button 0 = Activate
+    if (code == 0xF30CBF00) {
+
+      Wire.beginTransmission(MASTER);
+      Wire.write('A');
+      Wire.endTransmission();
+
+    }
+
+    // Button 1 = Toggle display
+    else if (code == 0xEF10BF00) {
+
+      Wire.beginTransmission(MASTER);
+      Wire.write('D');
+      Wire.endTransmission();
+
+    }
+
+    // Button 2 = Reset emergency
+    else if (code == 0xEE11BF00) {
+
+      Wire.beginTransmission(MASTER);
+      Wire.write('R');
+      Wire.endTransmission();
+
+    }
+
+    IrReceiver.resume();
+  }
+}
+
+void receiveEvent(int howMany) {
+
+  while (Wire.available()) {
+
+    char command = Wire.read();
+
+    if (command == 'S') {
+      lcd.clear();
+      lcd.print("AWAITING RITUAL");
+    }
+
+    else if (command == 'A') {
+      lcd.clear();
+      lcd.print("ACTIVE");
+    }
+
+    else if (command == 'G') {
+      lcd.clear();
+      lcd.print("TOXIC PURGE");
+    }
+
+    else if (command == 'B') {
+      lcd.clear();
+      lcd.print("NOCTIS PROTOCOL");
+    }
+
+    else if (command == 'T') {
+      lcd.clear();
+      lcd.print("COOKED");
+    }
+
+    else if (command == 'M') {
+      lcd.clear();
+      lcd.print("MULTIPLE");
+      lcd.setCursor(0, 1);
+      lcd.print("PROBLEMS");
+    }
+
+    else if (command == 'L') {
+      lcd.clear();
+      lcd.print("LIGHT");
+    }
+
+    else if (command == 'g') {
+      lcd.clear();
+      lcd.print("GAS / AIR");
+    }
+  }
+}
