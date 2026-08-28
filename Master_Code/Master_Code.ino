@@ -1,4 +1,4 @@
-//https://www.tinkercad.com/things/8cChDPvVwJH-glorious-juttuli/editel?returnTo=https%3A%2F%2Fwww.tinkercad.com%2Fdashboard%2Fdesigns%2Fall
+//https://www.tinkercad.com/things/8cChDPvVwJH-glorious-juttuli/editel?returnTo=https%3A%2F%2Fwww.tinkercad.com%2Fdashboard%2Fdesigns%2Fall&sharecode=7xuY2IH4GDhZSbnbmDp7f0ADW-WHO5EjnH4noMj3vKk
 #include <Servo.h>
 #include <Wire.h>
 #define SLAVE_ADDR 9
@@ -107,7 +107,7 @@ else if(tempsituation==0 && countt==1)   //added the countt variable here to mar
     
   }
 }
-if(tempsituation==0 && gassituation==0 && brightsituation==0 && countt==0 && state1==0)
+if(tempsituation==0 && (gassituation==0 || brightsituation==0) && countt==0 && state1==0)
 {
   statesending=0;
    digitalWrite(buzzer,LOW); 
@@ -119,7 +119,7 @@ else if(tempsituation==0 && countt==0 && brightsituation==1 && gassituation==1 &
   digitalWrite(buzzer,HIGH);
   
 }
-if(receiving==12 && (brightsituation==0 || gassituation==0) &&  (brightsituation==1 || gassituation==1) && tempsituation==0 && countt==0)
+if(receiving==12 &&  !(brightsituation==1 && gassituation==1) && tempsituation==0 && countt==0)
 {
 state1=1;
 }
@@ -130,50 +130,23 @@ else if(brightsituation==1 && gassituation==1 && tempsituation==0 && countt==0)
 if (state1==1 )
 
 { 
-  if(brightsending==0 && gassending==0)
+  if(receiving==16 && gassituation==0 && brightsituation==0)
   {
-  statesending=1;
-  }
-  Wire.requestFrom(SLAVE_ADDR, ANSWERSIZE);
-  if(Wire.available()>0)
-  {
-    receivingforstate1=Wire.read();
-  }
-  if(receivingforstae1==16)
-  {
-    gassending=1;
-   
-    
     statesending=gas/2;
-    
-    
   }
-  else{
-    gassending=0;
-  }
-  if(receivingforstate1==17)
-  { 
-
-    brightsending=1;
+  else if(receiving==17 && gassituation==0 && brightsituation==0)
+  {
     statesending=brightness;
   }
-  else
-  {
-    brightsending=0;
-  }
-  if(gassituation==1)
+  else if(gassituation==1)
   {
     statesending=2;
   }
-  else if(gassituation==0)
-  {
-    statesending=1;
-  }
-  if(brightsituation==1)
+  else if(brightsituation==1)
   {
     statesending=3;
   }
-  else if(brightsending==0)
+  else 
   {
     statesending=1;
   }
