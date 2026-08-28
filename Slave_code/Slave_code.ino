@@ -1,158 +1,108 @@
 //https://www.tinkercad.com/things/8cChDPvVwJH-glorious-juttuli/editel?returnTo=https%3A%2F%2Fwww.tinkercad.com%2Fdashboard%2Fdesigns%2Fall
-#include <Servo.h>
+#include <IRremote.h>
+#include <LiquidCrystal.h>
 #include <Wire.h>
 #define SLAVE_ADDR 9
-#define ANSWERSIZE  1
-int servopin=10, servopos=0,state0=1,state1=0,state2=0,state3=0,state4=0,state5=0;
-int gassensor=A0,photoresistor=A1,buzzer=12,temp=A3,countt=0;
-byte statesending,receiving;
-int gassensorvoltage,photoresistorvoltage,tempvoltage;
-int brightsituation=0,gassituation=0,tempsituation=0;
-int counttemp=0;
-float brightness,temperaturec,gas;
-int blackoutcount=0,tempcount=0,gascount=0;
-Servo myservo;
+#define ANSWERSIZE 1
+int IRsensor=3, RS=13, E=12, DB4=11,DB5=10,DB6=9,DB7=8,state0=1,state1=0;
+int state2=0,state3=0,state4=0,state5=0,state,buttoncode,datasent;
+
+LiquidCrystal lcd(RS,E,DB4,DB5,DB6,DB7);
+decode_results cmd;
 void setup() {
-  // put your setup code here, to run once:
-  Serial.begin(9600);
-  myservo.attach(servopin);
-  Wire.begin(SLAVE_ADDR);
-  Wire.onRequest(requestEvent);
-  Wire.onReceive(receiveEvent);
-  pinMode(gassensor,INPUT);
-  pinMode(photoresistor,INPUT);
-  pinMode(buzzer,OUTPUT);
-  pinMode(temp,INPUT);
-  myservo.write(0);
-
+  // put your setup code here, to run once:
+ Serial.begin(9600);
+IrReceiver.begin(IRsensor);
+ lcd.begin(16,2);
+ Wire.begin();
 }
-void receiveEvent(int howMany)
-{
-if(Wire.available()>0)
-{
-  receiving= Wire.read();
-}
-}
-void requestEvent()
-{
-Wire.write(statesending);
-}
-
 
 void loop() {
-  // put your main code here, to run repeatedly:
-gassensorvoltage=analogRead(gassensor);
-photoresistorvoltage=analogRead(photoresistor);
-tempvoltage=analogRead(temp);
-temperaturec=(165.0/338.0)*(tempvoltage-20.0)-40.0;
-gas=gassensorvoltage;
-brightness=(100.0/901.0)*(photoresistorvoltage-28);
-if(temperaturec>=45)
-{
-  if(tempsituation==0)
-  {
-    tempcount=tempcount+1;
-  }
-  tempsituation=1;
-}
-else if(temperaturec < 45)
-{
-  tempsituation=0;
-}
-if(brightness<=10)
-{
-  if(brightsituation==0)
-  {
-    blackoutcount=blackoutcount+1;
-  }
-  brightsituation=1;
- 
-}
-else if(brightness>10)
-{
-  brightsituation=0;
-}
-if(gas>180)
-{
-  if(gassituation==0)
-  {
-    gascount=gascount+1;
-  }
-  gassituation=1;
-}
-else if(gas<=180)
-{
-  gassituation=0;
-  
-}
-if(tempsituation==1 )          
-{
-  digitalWrite(buzzer,LOW);
-  if(countt==0)      
-  {
-    countt=1;
-  }
-    statesending=5;
-    myservo.write(180);
-    
-  
-}
-else if(tempsituation==0 && countt==1)   //added the countt variable here to mark the state just atfter high temp, so user will have to first close the servo then only anything else will run on the code.
-{
-  statesending=6;
-   digitalWrite(buzzer,LOW); 
-  
-  if(receiving==22)
-  {
-    countt=0;
-    myservo.write(0);
-    statesending=0;
-     digitalWrite(buzzer,LOW); 
-    
-  }
-}
-if(tempsituation==0 && gassituation==0 && brightsituation==0 && countt==0 && state1==0)
-{
-  statesending=0;
-   digitalWrite(buzzer,LOW); 
-   
-}
-else if(tempsituation==0 && countt==0 && brightsituation==1 && gassituation==1)
-{
-  statesending=7;
-  digitalWrite(buzzer,HIGH);
-  
-}
-if((receiving==12 || receiving==16 || receiving==17) && tempsituation==0 && countt==0)
-{
-  state1=1;
-}
-else 
-{
-  state1=0;
-}
+  // put your main code here, to run repeatedly:
+ if(IrReceiver.decode()>0)
+ {
+buttoncode=IrReceiver.decodedIRData.command;
+ IrReceiver.resume();
+ }
 
-if(state1==1 && tempsituation==0 && countt==0)
+ if(buttoncode==12)
+ {
+ datasent=12;
+ }
+ if(buttoncode==16)
+ {
+ datasent=16;
+ }
+ if(buttoncode==17)
+ {
+ datasent=17;
+ }
+ if(buttoncode==22)
 {
-  statesending=1;
-  digitalWrite(buzzer,LOW);
-  if(receiving==16 && gassituation==0 && brightsituation==0)
-  {
-    statesending=gas/2;
-    
-  }
-  if(receiving==17 && gassituation==0 && brightsituation==0)
-  {
-    statesending=brightness;
-  }
-  if(gassituation==1 && brightsituation==0)
-  {
-    statesending=2;
-  }
-   if(gassituation==0 && brightsituation==1)
-   {
-    statesending=3;
-   }
+  datasent=22;
+ }
+Wire.beginTransmission(SLAVE_ADDR);
+Wire.write(datasent);
+Wire.endTransmission();
+Wire.requestFrom(SLAVE_ADDR,ANSWERSIZE);
+if(Wire.available()>0)
+{
+state=Wire.read();
 }
-
+if(state>=0 && state<=7)
+{
+if(state==0)
+{
+ lcd.setCursor(0,0);
+ lcd.print("AWAKENING RITUAL  ");
+ lcd.setCursor(0,1);
+lcd.print(" ");
+}
+if(state==5)
+{
+ lcd.setCursor(0,0);
+ lcd.print("COOKED ");
+ lcd.setCursor(0,1);
+ lcd.print(" ");
+}
+if(state==6)
+{
+ lcd.setCursor(0,0);
+ lcd.print("TEMP<45  ");
+ lcd.setCursor(0,1);
+ lcd.print("Press 6 ");
+}
+if(state==7)
+{
+lcd.setCursor(0,0);
+ lcd.print("MULTIPLE PROBLEM ");
+ lcd.setCursor(0,1);
+ lcd.print("DETECTED");
+}
+if(state==1)
+{
+ lcd.setCursor(0,0);
+ lcd.print("1-GAS STATS ");
+lcd.setCursor(0,1);
+ lcd.print("2-Brightness ");
+}
+}
+else
+{
+ if(buttoncode==17)
+ {
+ lcd.setCursor(0,0);
+ lcd.print("BRIGHTNESS:               ");
+ lcd.print(state);
+ lcd.print("                          "); 
+ }
+ if(buttoncode==16)
+ {
+ lcd.setCursor(0,0);
+ lcd.print("Gas Level:                 ");
+lcd.setCursor(0,1);
+ lcd.print(state*2);
+ lcd.print("                      "); 
+}
+}
 }
