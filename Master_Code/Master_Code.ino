@@ -133,10 +133,11 @@ if (state1==1 )
   if(receiving==16 && gassituation==0 && brightsituation==0)
   {
     statesending=gas/2;
+    
   }
   else if(receiving==17 && gassituation==0 && brightsituation==0)
   {
-    statesending=brightness;
+    statesending=brightness+10;
   }
   else if(gassituation==1)
   {
