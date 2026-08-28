@@ -127,7 +127,7 @@ else if(brightsituation==1 && gassituation==1 && tempsituation==0 && countt==0)
 {
   state1=0;
 }
-if (state1==1 )
+if (state1==1 && tempsituation==0 && countt==0)
 
 { 
   if(receiving==16 && gassituation==0 && brightsituation==0)

@@ -28,6 +28,7 @@ void receiveEvent(int howMany) {
 
 void requestEvent() {
   Wire.write(datasent);
+  
 }
 
 void loop() {
@@ -39,7 +40,12 @@ void loop() {
   if (buttoncode == 12) { datasent = 12; }
   if (buttoncode == 16) { datasent = 16; }
   if (buttoncode == 17) { datasent = 17; }
-  if (buttoncode == 22) { datasent = 22; }
+  if (buttoncode == 22) {  datasent = 22;  buttoncode=0; }
+  if(state !=6 && datasent==22)
+
+  {
+    datasent=0;
+  }
 
   if (state >= 0 && state <= 7) {
     if (state == 0) {
