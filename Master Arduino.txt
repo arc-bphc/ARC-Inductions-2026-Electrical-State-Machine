@@ -1,0 +1,114 @@
+#include <Wire.h>
+#include <Servo.h>
+
+Servo ventServo;
+const int gasPin = A0;
+const int ldrPin = A1;
+const int tempPin = A2;
+const int piezoPin = 8;
+
+int currentState = 0; 
+bool isTempEmergency = false;
+int displayMode = 0;
+bool blackoutLogged = false;
+
+// Anti-collision memory variables
+int lastState = -1;
+int lastMode = -1;
+int lastValToSend = -1;
+bool buzzerActive = false; // Remembers if buzzer is already on
+
+void setup() {
+  Wire.begin(); 
+  Serial.begin(9600);
+  ventServo.attach(9);
+  ventServo.write(0);
+  pinMode(piezoPin, OUTPUT);
+  
+  delay(1000); // Wait for Slave to boot
+}
+
+void loop() {
+  int gasVal = analogRead(gasPin);
+  int ldrVal = analogRead(ldrPin);
+  Serial.print("Gas Reading: ");
+  Serial.println(gasVal);
+  
+  int tempReading = analogRead(tempPin);
+  float voltage = tempReading * 5.0 / 1024.0;
+  float tempC = (voltage - 0.5) * 100.0;
+
+  int irCmd = 0;
+  Wire.requestFrom(8, 1);
+  if (Wire.available()) {
+    irCmd = Wire.read();
+  }
+
+  bool gasAlert = false;
+  static bool gasHysteresis = false;
+  if (gasVal > 180) gasHysteresis = true;
+  if (gasVal < 130) gasHysteresis = false;
+  gasAlert = gasHysteresis;
+
+  bool blackout = (ldrVal < 100); 
+
+  if (isTempEmergency) { 
+    if (irCmd == 3) { 
+      isTempEmergency = false;
+      ventServo.write(0);
+      currentState = 1; 
+    } else {
+      currentState = 4;
+    }
+  } else if (tempC > 45.0) {
+    isTempEmergency = true;
+    currentState = 4;
+    ventServo.write(180); 
+  } else if (currentState == 0) { 
+    if (irCmd == 1) currentState = 1; 
+  } else {
+    if (blackout) {
+      currentState = 3;
+      if (!blackoutLogged) {
+        Serial.println("EVENT LOG: NOCTIS PROTOCOL ACTIVATED - Light Drop");
+        blackoutLogged = true;
+      }
+    } else {
+      blackoutLogged = false;
+      if (gasAlert) currentState = 2;
+      else currentState = 1;
+    }
+
+    if (gasAlert && blackout) currentState = 5;
+    if (currentState == 1 && irCmd == 2) displayMode = !displayMode;
+  }
+
+  if (currentState == 5) {
+    if (!buzzerActive) {
+      tone(piezoPin, 1000);
+      buzzerActive = true;
+    }
+  } else {
+    if (buzzerActive) {
+      noTone(piezoPin);
+      buzzerActive = false;
+    }
+  }
+
+  int valToSend = (displayMode == 0) ? ldrVal : map(gasVal, 0, 1023, 100, 0);
+
+  if (currentState != lastState || displayMode != lastMode || abs(valToSend - lastValToSend) > 5) {
+    Wire.beginTransmission(8);
+    Wire.write(currentState);
+    Wire.write(displayMode);
+    Wire.write(highByte(valToSend));
+    Wire.write(lowByte(valToSend));
+    Wire.endTransmission();
+    
+    lastState = currentState;
+    lastMode = displayMode;
+    lastValToSend = valToSend;
+  }
+
+  delay(150); 
+}

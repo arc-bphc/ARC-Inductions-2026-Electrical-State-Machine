@@ -1,0 +1,108 @@
+#include <Wire.h>
+#include <Adafruit_LiquidCrystal.h>
+
+#define DECODE_NEC
+#define EXCLUDE_UNIVERSAL_PROTOCOLS
+#define EXCLUDE_EXOTIC_PROTOCOLS
+#include <IRremote.h>
+
+Adafruit_LiquidCrystal lcd(0); 
+const int irPin = 11;
+
+volatile int pendingCmd = 0;
+int currentState = -1; 
+int displayMode = 0;
+int displayVal = 0;
+
+int rcvState = 0;
+int rcvMode = 0;
+int rcvVal = 0;
+bool newData = false;
+
+// Function prototypes 
+void requestEvent();
+void receiveEvent(int howMany);
+
+void setup() {
+  lcd.begin(16, 2);
+  lcd.setBacklight(1);
+  lcd.print("BOOTING..."); 
+  
+  Wire.begin(8); 
+  Wire.onRequest(requestEvent);
+  Wire.onReceive(receiveEvent);
+
+  IrReceiver.begin(irPin);
+}
+
+void loop() {
+  // 1. Process Incoming IR Codes using your RAW Hex data
+  if (IrReceiver.decode()) {
+    uint32_t rawData = IrReceiver.decodedIRData.decodedRawData;
+    
+    if (rawData == 0xFF00BF00) pendingCmd = 1;      // Power Button -> Activate
+    else if (rawData == 0xFE01BF00) pendingCmd = 2; // Vol+ Button -> Toggle
+    else if (rawData == 0xFD02BF00) pendingCmd = 3; // Func/Stop Button -> Reset
+    
+    IrReceiver.resume();
+  }
+
+  // 2. Update the I2C Display
+  if (newData) {
+    newData = false;
+    if (currentState != rcvState || (rcvState == 1 && (displayMode != rcvMode || displayVal != rcvVal))) {
+      currentState = rcvState;
+      displayMode = rcvMode;
+      displayVal = rcvVal;
+
+      lcd.clear();
+      switch(currentState) {
+        case 0:
+          lcd.print("AWAITING RITUAL");
+          break;
+        case 1:
+          if (displayMode == 0) {
+            lcd.print("Light Level:");
+            lcd.setCursor(0, 1);
+            lcd.print(displayVal);
+          } else {
+            lcd.print("Air Purity:");
+            lcd.setCursor(0, 1);
+            lcd.print(displayVal); lcd.print("%");
+          }
+          break;
+        case 2:
+          lcd.print("TOXIC PURGE");
+          break;
+        case 3:
+          lcd.print("NOCTIS PROTOCOL");
+          break;
+        case 4:
+          lcd.print("COOKED");
+          break;
+        case 5:
+          lcd.print("MULTIPLE");
+          lcd.setCursor(0, 1);
+          lcd.print("PROBLEM DETECTED");
+          break;
+      }
+    }
+  }
+  delay(50);
+}
+
+void requestEvent() {
+  Wire.write(pendingCmd);
+  pendingCmd = 0; 
+}
+
+void receiveEvent(int howMany) {
+  if (howMany >= 4) {
+    rcvState = Wire.read();
+    rcvMode = Wire.read();
+    int high = Wire.read();
+    int low = Wire.read();
+    rcvVal = (high << 8) | low;
+    newData = true;
+  }
+}
