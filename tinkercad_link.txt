@@ -1,0 +1,18 @@
+ARC Inductions 2026 - Trial of the Weak Flesh, Task 1
+Arduino Master-Slave Sensor Monitoring System
+
+Tinkercad simulation:
+https://www.tinkercad.com/things/2zVjx5aO3pg-aryan-2026b2ps0914h?sharecode=mBHKnOyzP5j7Clpaqlc31huEIYCoEhINFShFIbWdsIg
+
+Aryan [2026B2PS0914H]
+f20260914@hyderabad.bits-pilani.ac.in
+
+CONTROLS (IR remote)
+  1 = activate       leaves AWAITING RITUAL, begins monitoring
+  2 = toggle         switches the LCD between light % and air purity %
+  3 = reset          clears COOKED once temperature is back below 45 C
+
+BOARDS
+  master_sensors.ino  -> sensor board  (photoresistor, gas, TMP36, servo, buzzer)
+  slave_display.ino   -> display board (16x2 LCD, IR receiver)
+  linked over I2C, slave address 8

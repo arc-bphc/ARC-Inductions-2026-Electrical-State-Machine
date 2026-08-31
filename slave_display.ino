@@ -1,7 +1,7 @@
 /*  ARC Inductions 2026 - Electrical State Machine
     SLAVE : display board (16x2 LCD, IR receiver)
 
-    Tinkercad: https://www.tinkercad.com/things/2zVjx5aO3pg
+    Tinkercad: https://www.tinkercad.com/things/2zVjx5aO3pg-aryan-2026b2ps0914h?sharecode=mBHKnOyzP5j7Clpaqlc31huEIYCoEhINFShFIbWdsIg
 
     Deliberately dumb. It renders whatever state the master sends and reports
     which remote button was last pressed. All decisions live on the master.

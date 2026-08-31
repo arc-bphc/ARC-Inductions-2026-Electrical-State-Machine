@@ -1,7 +1,7 @@
 /*  ARC Inductions 2026 - Electrical State Machine
     MASTER : sensor board (photoresistor, gas, TMP36, servo, buzzer)
 
-    Tinkercad: https://www.tinkercad.com/things/2zVjx5aO3pg
+    Tinkercad: https://www.tinkercad.com/things/2zVjx5aO3pg-aryan-2026b2ps0914h?sharecode=mBHKnOyzP5j7Clpaqlc31huEIYCoEhINFShFIbWdsIg
 
     This board owns the state machine. It polls the sensors, decides the
     state, drives the servo and buzzer, and pushes the result to the display
