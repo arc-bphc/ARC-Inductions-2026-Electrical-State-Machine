@@ -13,7 +13,7 @@ float deg_c;
 const float aref_voltage =1.1;
 
 //light sensor variables---------------------------------------------------------------------------------------
-int prev_light_read = 0;
+int previous_light_read = 0;
 int light_change;
 bool sudden_light_change;
 const int light_read_delay = 1000; // in mili seconds
@@ -31,6 +31,7 @@ enum state_name  {  //enum labels in number 0 to 1 the values stored in custom d
 state_name current_state; //defined variable current state of data type state_name
 
 //defining button press(as defined in slave using enum)-------------------------------------------------------------------------------
+int remote_input; //var to store incoming input from wire.read
 int restart = 1;
 int exit_standby = 2;
 int show_gas =3;
@@ -62,70 +63,31 @@ current_state = standby;     //set once at power up
 
 void loop() {
 
+  Wire.requestFrom(8,1);          //read 1 bytes from slave with address 8
+  remote_input = Wire.read();     //now we read input only once in start of every loop & store it in remote_input
 
-//State 0, standby state
-if (current_state == standby) {
-  lcd.setCursor(0,0);
-  lcd.print("AWAITING RITUAL");
-  lcd.setCursor(0,1);
-  lcd.print("PRESS RED BUTTON");
-  while (current_state == standby){
-    Wire.requestFrom(8,1);          //read 1 bytes from slave with address 8
-    int remote_input = Wire.read();
-    if (remote_input == exit_standby){
-      lcd.clear();
-      current_state = active_monitor;
-      break;
-    }
-  }
-}
-
-
-//Checking for temprature emergency state override
-if (current_state == temp_emergency){
-  lcd.setCursor(0,0);
-  lcd.print("COOKED");
-  lcd.setCursor(0,1);
-  lcd.print("PRESS 0 TO RESET");
-  //request IR sensor data from slave
-  Wire.requestFrom(8,1);            
-  int remote_input = Wire.read();
-  if (remote_input == restart){
-    current_state = standby;
-  }
-  return;
-}
-
-
-// say we got through the stand by state/restarted from temp to stand by and got through
-//current state is in active monitoring 
-else {
-  //reading temp to initiate temp lockdown/ if conditions met
+  //Read temp and convert to deg_c
   analogReference(INTERNAL);
   raw_tmp_read = analogRead(tmp_sensor);
   milivolts = raw_tmp_read*aref_voltage/1023;
   deg_c = (milivolts -500)/10;
-  if deg_c > 45 {
-    current_state = temp_emergency;
-    return; //skips rest of the code
-  }
   analogReference(DEFAULT);
-
-  //read gas sensor (raw 
-  int gas_read = analogRead(gas_sensor); //reads values between 0 and 1023 mapped between 0 and 5V
-  mock_gas_read = map(gas_read,0,1023,0,250); //mapped 0 to 1023 values to 0 to 250, reading are stored between 0 and 250
-
-  //read light sensor ( )
+  //---------------------------------------------------------------------------------------
+  //read gas sensor raw and map 0 to 1023 to 0 to 250
+  int gas_read = analogRead(gas_sensor); 
+  int mock_gas_read = map(gas_read,0,1023,0,250); 
+  //---------------------------------------------------------------------------------------
+  //read light sensor 
   int current_light_read = analogRead(tmp_sensor);
   
-  //detecting sudden light change in over 1 second
+  //detecting sudden light change over 1 second
   if (current_light_read - previous_light_read >=0){
     light_change = current_light_read - previous_light_read ;
   }
   else{
     light_change = -1 * (current_light_read - previous_light_read);
   }
-  if (light_change > 500){  //500 values drop for all values measure between 0 and 1023 mapped to 0v to 5v
+  if (light_change > 500){   //if drop of 500 measured in light sensor output over 1 second
   sudden_light_change = true;
   }
   else {
@@ -135,44 +97,105 @@ else {
     previous_light_read = current_light_read;
     last_light_update = millis();
   }
-  
+  //---------------------------------------------------------------------------------------
   // setting the current state of the machine
-  if (gas_read > 180 && sudden_light_change == true){
-    current_state = multi_fault;
-  }
+  //heirarchy standby > tempemergency > multi fault > only gas / only blackout
 
-  if (current_state == active_monitor && gas_read>180){
-    current_state = gas_alert;
+  if (current_state != standby && deg_c > 45) { 
+      current_state = temp_emergency;
   }
+  // only check for other state if not in temperature emergency
+  if(current_state != temp_emergency){ 
+    if (current_state == gas_alert && gas_read>130                       //gas alert not be fixed till gas falls below 130 
+     or current_state == multifault && gas_read>130                     //can't overwrite multifault/standby/temp emergency or blackout if active
+     or current_state == active_monitor && gas_read>180){  
+      current_state = gas_alert;                                         
+  }
+    if (current_state == active_monitor && sudden_light_change == true){   //can't overwrite multifault/standby/temp emergency or gas alert if active
+      current_state = blackout;
+    }
 
-  if (current_state ==active_monitor && sudden_light_change == true){
-    current_state = blackout
+    if (gas_read > 180 && sudden_light_change == true && current_state != standby){     //overwrites only gas/ only blackout case
+      current_state = multi_fault;                  
+    }
+
+    else {
+      current_state = active_monitor; //necessary ???
+    }
+
+
   }
 
 
   switch(current_state){
+    case standby:
+    lcd.setCursor(0,0);
+    lcd.print("AWAITING RITUAL");
+    lcd.setCursor(0,1);
+    lcd.print("PRESS RED BUTTON");
+    //checking the button input 
+    if (remote_input == exit_standby){
+      lcd.clear();
+      current_state = active_monitor;
+      break;
+    }
+    break;
+
+    case temp_emergency:
+    lcd.setCursor(0,0);
+    lcd.print("COOKED");
+    lcd.setCursor(0,1);
+    lcd.print("PRESS 0 TO RESET");
+    ventservo.write(180); //turns servo to 180 degrees
+    if (remote_input == restart){
+      lcd.clear();
+      current_state = standby;
+    }
+    break;
+
     case multi_fault:
+    lcd.setCursor(0,0);
+    lcd.print("MULTIPLE PROBLEMS")
+    lcd.setCursor(0,1);
+    lcd.print("DETECTED");
+    digitalWrite(piezo_pin,HIGH);
     break;
 
     case gas_alert :
+    lcd.setCursor(0,0);
+    lcd.print("TOXIC PURGE")
     break;
 
     case blackout :
+    lcd.setCursor(0,0)
+    lcd.print("NOCTIS PROTOCOL")
     break;
 
     default : //active monitor 
-    Wire.requestFrom(8,1);
-    int remotey_input = wire
+    switch(remote_input){
+      case 3:
+      break;
+      case 4:
+      break;
+      case 5:
+      break;
+      default:
+      break;
+    }
 
-    current_state = active_monitor
-    break;
+
+
+
+  }
+
+  if(current_state != multi_fault){
+    digitalWrite(piezo_pin,LOW);
   }
 
 
 
 
 
-}
 }
 
 
