@@ -1,14 +1,16 @@
-
 //IR remote button mapping ------------------------------------------
 enum ir_command {
-  empty,
-  restart,
-  exit_standby,
-  show_gas,
-  show_light,
-  show_tmp,
+  empty, //0
+  restart,//1
+  exit_standby,//2
+  show_gas,//3
+  show_light,//4
+  show_tmp //5
 };
 ir_command current_cmd;
+
+//toggle for the fast forward button 
+ir_command last_toggle = show_gas;
 
 //-----------------------------------------------------------
 #include<IRremote.hpp>     
@@ -31,7 +33,7 @@ void setup() {
 void loop() {
   // reading from IR 
   if(IrReceiver.decode()) { //decode checks if a packet came in and decodes it
-  raw_ir_cmd = IrReceiver.decodedIRData.command; // prints the decoded command from the button pressed 
+  int raw_ir_cmd = IrReceiver.decodedIRData.command; // prints the decoded command from the button pressed 
   IrReceiver.resume(); // compulsory else reciever stays locked in the given button command !!! could be used 
 
   switch (raw_ir_cmd){  //switch case must be inside if, else it keeps reading the same button code written in raw_ir_cmd over & over again
@@ -44,7 +46,19 @@ void loop() {
     current_cmd = exit_standby;
     break;
 
-    default:
+    case 0x06:
+    current_cmd = last_toggle;
+    
+    if (last_toggle == show_gas){
+      last_toggle = show_light;
+    }
+    else if (last_toggle == show_light){
+      last_toggle = show_tmp;
+    }
+    else if (last_toggle == show_tmp){
+      last_toggle = show_gas;
+    }
+
     break;
   }
   }

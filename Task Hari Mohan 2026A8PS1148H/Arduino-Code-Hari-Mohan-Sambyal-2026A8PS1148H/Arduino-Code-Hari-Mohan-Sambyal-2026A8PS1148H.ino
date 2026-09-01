@@ -34,9 +34,6 @@ state_name current_state; //defined variable current state of data type state_na
 int remote_input; //var to store incoming input from wire.read
 int restart = 1;
 int exit_standby = 2;
-int show_gas =3;
-int show_light = 4;
-int show_tmp = 5;
 
 //----------------------------------------------------------------------------------------
 #include<Servo.h>
@@ -78,7 +75,7 @@ void loop() {
   int mock_gas_read = map(gas_read,0,1023,0,250); 
   //---------------------------------------------------------------------------------------
   //read light sensor 
-  int current_light_read = analogRead(tmp_sensor);
+  int current_light_read = analogRead(light_sensor);
   
   //detecting sudden light change over 1 second
   if (current_light_read - previous_light_read >=0){
@@ -107,7 +104,7 @@ void loop() {
   // only check for other state if not in temperature emergency
   if(current_state != temp_emergency){ 
     if (current_state == gas_alert && gas_read>130                       //gas alert not be fixed till gas falls below 130 
-     or current_state == multifault && gas_read>130                     //can't overwrite multifault/standby/temp emergency or blackout if active
+     or current_state == multi_fault && gas_read>130                     //can't overwrite multifault/standby/temp emergency or blackout if active
      or current_state == active_monitor && gas_read>180){  
       current_state = gas_alert;                                         
   }
@@ -118,11 +115,6 @@ void loop() {
     if (gas_read > 180 && sudden_light_change == true && current_state != standby){     //overwrites only gas/ only blackout case
       current_state = multi_fault;                  
     }
-
-    else {
-      current_state = active_monitor; //necessary ???
-    }
-
 
   }
 
@@ -155,7 +147,7 @@ void loop() {
 
     case multi_fault:
     lcd.setCursor(0,0);
-    lcd.print("MULTIPLE PROBLEMS")
+    lcd.print("MULTIPLE PROBLEMS");
     lcd.setCursor(0,1);
     lcd.print("DETECTED");
     digitalWrite(piezo_pin,HIGH);
@@ -163,39 +155,53 @@ void loop() {
 
     case gas_alert :
     lcd.setCursor(0,0);
-    lcd.print("TOXIC PURGE")
+    lcd.print("TOXIC PURGE");
     break;
 
     case blackout :
-    lcd.setCursor(0,0)
-    lcd.print("NOCTIS PROTOCOL")
+    lcd.setCursor(0,0);
+    lcd.print("NOCTIS PROTOCOL");
     break;
 
     default : //active monitor 
     switch(remote_input){
       case 3:
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Toxic Gas Units");
+      lcd.setCursor(0,1);
+      lcd.print(mock_gas_read);
       break;
       case 4:
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Light Lumen");
+      lcd.setCursor(0,1);
+      lcd.print(current_light_read);
       break;
       case 5:
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Temperature in C");
+      lcd.setCursor(0,1);
+      lcd.print(deg_c);
       break;
+      
       default:
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("Toxic Gas Units");
+      lcd.setCursor(0,1);
+      lcd.print(mock_gas_read);
       break;
+
+
     }
-
-
-
-
+    }
   }
-
   if(current_state != multi_fault){
     digitalWrite(piezo_pin,LOW);
   }
-
-
-
-
-
 }
 
 
