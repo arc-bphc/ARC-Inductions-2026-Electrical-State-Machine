@@ -4,7 +4,7 @@ Arduino Master-Slave Sensor Monitoring System
 Tinkercad simulation:
 https://www.tinkercad.com/things/2zVjx5aO3pg-aryan-2026b2ps0914h?sharecode=mBHKnOyzP5j7Clpaqlc31huEIYCoEhINFShFIbWdsIg
 
-Aryan [2026B2PS0914H]
+Aryan [2026B5PS0914H]
 f20260914@hyderabad.bits-pilani.ac.in
 
 CONTROLS (IR remote)
