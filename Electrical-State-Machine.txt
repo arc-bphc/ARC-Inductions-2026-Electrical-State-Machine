@@ -1,0 +1,10 @@
+Welcome to the most challenging task I faced in the inductions!!
+
+IR Commands:
+Power Button      : Shifts from "Awaiting Ritual" to sensor readings
+Next Button       : Shifts between Light and Air data
+Play/Pause Button : Exits from "Cooked" state
+
+
+Tinkercad Link: 
+https://www.tinkercad.com/things/bWbvQy8ylaI-electrical-state-machine?sharecode=ovG_7-3p17DWaIUTRfkgLwXZjQSE9pbiVJr0eGYnNJk
