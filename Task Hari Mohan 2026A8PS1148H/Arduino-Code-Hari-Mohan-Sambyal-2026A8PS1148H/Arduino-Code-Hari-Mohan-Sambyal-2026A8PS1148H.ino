@@ -34,6 +34,7 @@ state_name current_state; //defined variable current state of data type state_na
 int remote_input; //var to store incoming input from wire.read
 int restart = 1;
 int exit_standby = 2;
+int current_display =3; //as slave sends 1 ping of the button press then insta resets to 0, we will use this in display toggle in active monitor 
 
 //----------------------------------------------------------------------------------------
 #include<Servo.h>
@@ -63,12 +64,18 @@ void loop() {
   Wire.requestFrom(8,1);          //read 1 bytes from slave with address 8
   remote_input = Wire.read();     //now we read input only once in start of every loop & store it in remote_input
 
+
   //Read temp and convert to deg_c
   analogReference(INTERNAL);
+  analogRead(tmp_sensor); //dummy read 
   raw_tmp_read = analogRead(tmp_sensor);
   milivolts = raw_tmp_read*aref_voltage/1023;
   deg_c = (milivolts -500)/10;
   analogReference(DEFAULT);
+
+  //dummy read to account for reference voltage switch time
+  analogRead(gas_sensor);
+  analogRead(light_sensor);
   //---------------------------------------------------------------------------------------
   //read gas sensor raw and map 0 to 1023 to 0 to 250
   int gas_read = analogRead(gas_sensor); 
@@ -78,12 +85,7 @@ void loop() {
   int current_light_read = analogRead(light_sensor);
   
   //detecting sudden light change over 1 second
-  if (current_light_read - previous_light_read >=0){
-    light_change = current_light_read - previous_light_read ;
-  }
-  else{
-    light_change = -1 * (current_light_read - previous_light_read);
-  }
+  light_change = previous_light_read - current_light_read; 
   if (light_change > 500){   //if drop of 500 measured in light sensor output over 1 second
   sudden_light_change = true;
   }
@@ -102,7 +104,7 @@ void loop() {
       current_state = temp_emergency;
   }
   // only check for other state if not in temperature emergency
-  if(current_state != temp_emergency){ 
+  if(current_state != temp_emergency && current_state != standby){ 
     if (current_state == gas_alert && gas_read>130                       //gas alert not be fixed till gas falls below 130 
      or current_state == multi_fault && gas_read>130                     //can't overwrite multifault/standby/temp emergency or blackout if active
      or current_state == active_monitor && gas_read>180){  
@@ -116,18 +118,26 @@ void loop() {
       current_state = multi_fault;                  
     }
 
+    // to exit gas and blackout 
+    if (current_state == gas_alert && gas_read < 130) {
+      current_state = active_monitor;
+      }
+    if (current_state == blackout && sudden_light_change == false) { 
+      current_state = active_monitor;
+      }
+
   }
 
 
   switch(current_state){
     case standby:
+    ventservo.write(0);
     lcd.setCursor(0,0);
-    lcd.print("AWAITING RITUAL");
+    lcd.print("AWAITING RITUAL ");
     lcd.setCursor(0,1);
     lcd.print("PRESS RED BUTTON");
     //checking the button input 
     if (remote_input == exit_standby){
-      lcd.clear();
       current_state = active_monitor;
       break;
     }
@@ -135,12 +145,11 @@ void loop() {
 
     case temp_emergency:
     lcd.setCursor(0,0);
-    lcd.print("COOKED");
+    lcd.print("COOKED          ");
     lcd.setCursor(0,1);
     lcd.print("PRESS 0 TO RESET");
     ventservo.write(180); //turns servo to 180 degrees
     if (remote_input == restart){
-      lcd.clear();
       current_state = standby;
     }
     break;
@@ -149,52 +158,58 @@ void loop() {
     lcd.setCursor(0,0);
     lcd.print("MULTIPLE PROBLEMS");
     lcd.setCursor(0,1);
-    lcd.print("DETECTED");
+    lcd.print("DETECTED        ");
     digitalWrite(piezo_pin,HIGH);
     break;
 
     case gas_alert :
     lcd.setCursor(0,0);
-    lcd.print("TOXIC PURGE");
+    lcd.print("TOXIC PURGE     ");
     break;
 
     case blackout :
     lcd.setCursor(0,0);
-    lcd.print("NOCTIS PROTOCOL");
+    lcd.print("NOCTIS PROTOCOL ");
     break;
 
     default : //active monitor 
-    switch(remote_input){
+    if (remote_input == 3 || remote_input ==4 ||remote_input == 5 ){
+      current_display =remote_input;      //fixes problem where slave gives 3,4 or 5 then immediately gives back 0 due to its coding
+    }
+    switch(current_display){
       case 3:
-      lcd.clear();
       lcd.setCursor(0,0);
-      lcd.print("Toxic Gas Units");
+      lcd.print("Toxic Gas Units ");
+      lcd.setCursor(0,1);
+      lcd.print("                "); //spaces to clear old numbers/ text
       lcd.setCursor(0,1);
       lcd.print(mock_gas_read);
       break;
       case 4:
-      lcd.clear();
       lcd.setCursor(0,0);
-      lcd.print("Light Lumen");
+      lcd.print("Light Lumen     ");
+      lcd.setCursor(0,1);
+      lcd.print("                ");
       lcd.setCursor(0,1);
       lcd.print(current_light_read);
       break;
       case 5:
-      lcd.clear();
       lcd.setCursor(0,0);
       lcd.print("Temperature in C");
       lcd.setCursor(0,1);
+      lcd.print("                ");
+      lcd.setCursor(0,1);
       lcd.print(deg_c);
       break;
-      
+
       default:
-      lcd.clear();
       lcd.setCursor(0,0);
-      lcd.print("Toxic Gas Units");
+      lcd.print("Toxic Gas Units ");
+      lcd.setCursor(0,1);
+      lcd.print("                  ");
       lcd.setCursor(0,1);
       lcd.print(mock_gas_read);
       break;
-
 
     }
     }
@@ -204,4 +219,18 @@ void loop() {
   }
 }
 
+/*FIXES
+1. Fixed logic bug in delayed measure of sudden light drop
+if light suddenly increases by amount greater than 500, blackout is still triggered
+set difference previous - current > 500, that way previous must be greater than 500 ensure the light change is a drop not an increase*
 
+2. due to coding of slave, it gives the button pressed then immediately gives 0 to the master (empty enum of slave), this will cause 
+switch case under the default active monitor state which is used to toggle between sensor readings on screen to always display
+gas sensor reading (default)
+added another variable current_display which immediately stores value of remote_input if 3,4,5 is gives
+
+3. added two if statements to exit gas and blackout state to active monitor if conditions go back to normal
+
+4. switching from 1.1 volt refrence voltage to default reference voltage takes some time and this switch time can mess up gas and light readings
+so we add a dummy analog read to read this value and not store it. 1 dummy read after switcing to default 1 dummy read after switching to internal
+*/
