@@ -1,0 +1,178 @@
+//defining connections
+const int light_sensor = A3;
+const int piezo_pin = 13;
+const int gas_sensor = A2;
+const int tmp_sensor = A1;
+const int servo_pin = 11;
+// A4 A5 to i2c lcd and slave arduino 
+
+//temprature variables-----------------------------------------------------------------------------------------
+int raw_tmp_read;
+float milivolts;
+float deg_c;
+const float aref_voltage =1.1;
+
+//light sensor variables---------------------------------------------------------------------------------------
+int prev_light_read = 0;
+int light_change;
+bool sudden_light_change;
+const int light_read_delay = 1000; // in mili seconds
+long last_light_update = 0;
+
+//defining states-----------------------------------------------------------------------------------------
+enum state_name  {  //enum labels in number 0 to 1 the values stored in custom data type state_name 
+  standby,
+  active_monitor,
+  gas_alert,
+  blackout,
+  multi_fault,
+  temp_emergency
+};
+state_name current_state; //defined variable current state of data type state_name
+
+//defining button press(as defined in slave using enum)-------------------------------------------------------------------------------
+int restart = 1;
+int exit_standby = 2;
+int show_gas =3;
+int show_light = 4;
+int show_tmp = 5;
+
+//----------------------------------------------------------------------------------------
+#include<Servo.h>
+#include<Wire.h>                  //library for i2c communication
+#include<LiquidCrystal_I2C.h>     //library to control i2c lcd
+
+LiquidCrystal_I2C lcd(0x27,16,2); //set address as 0x27, create object called lcd,
+Servo ventservo;                  //creating object for our servo motor (directional)
+
+
+//-----------------------------------------------------------------------------------------------------------------------------
+void setup() {
+
+Wire.begin();                 //i2c comm start for master 
+pinMode(piezo_pin,OUTPUT);    //declare pin modes
+ventservo.attach(11);         //declare servo pin 
+lcd.init();                   // setup i2c lcd 
+lcd.backlight();
+
+current_state = standby;     //set once at power up
+
+}
+//------------------------------------------------------------------------------------------------------------------------------
+
+void loop() {
+
+
+//State 0, standby state
+if (current_state == standby) {
+  lcd.setCursor(0,0);
+  lcd.print("AWAITING RITUAL");
+  lcd.setCursor(0,1);
+  lcd.print("PRESS RED BUTTON");
+  while (current_state == standby){
+    Wire.requestFrom(8,1);          //read 1 bytes from slave with address 8
+    int remote_input = Wire.read();
+    if (remote_input == exit_standby){
+      lcd.clear();
+      current_state = active_monitor;
+      break;
+    }
+  }
+}
+
+
+//Checking for temprature emergency state override
+if (current_state == temp_emergency){
+  lcd.setCursor(0,0);
+  lcd.print("COOKED");
+  lcd.setCursor(0,1);
+  lcd.print("PRESS 0 TO RESET");
+  //request IR sensor data from slave
+  Wire.requestFrom(8,1);            
+  int remote_input = Wire.read();
+  if (remote_input == restart){
+    current_state = standby;
+  }
+  return;
+}
+
+
+// say we got through the stand by state/restarted from temp to stand by and got through
+//current state is in active monitoring 
+else {
+  //reading temp to initiate temp lockdown/ if conditions met
+  analogReference(INTERNAL);
+  raw_tmp_read = analogRead(tmp_sensor);
+  milivolts = raw_tmp_read*aref_voltage/1023;
+  deg_c = (milivolts -500)/10;
+  if deg_c > 45 {
+    current_state = temp_emergency;
+    return; //skips rest of the code
+  }
+  analogReference(DEFAULT);
+
+  //read gas sensor (raw 
+  int gas_read = analogRead(gas_sensor); //reads values between 0 and 1023 mapped between 0 and 5V
+  mock_gas_read = map(gas_read,0,1023,0,250); //mapped 0 to 1023 values to 0 to 250, reading are stored between 0 and 250
+
+  //read light sensor ( )
+  int current_light_read = analogRead(tmp_sensor);
+  
+  //detecting sudden light change in over 1 second
+  if (current_light_read - previous_light_read >=0){
+    light_change = current_light_read - previous_light_read ;
+  }
+  else{
+    light_change = -1 * (current_light_read - previous_light_read);
+  }
+  if (light_change > 500){  //500 values drop for all values measure between 0 and 1023 mapped to 0v to 5v
+  sudden_light_change = true;
+  }
+  else {
+    sudden_light_change = false;
+  }
+  if(millis()-last_light_update > light_read_delay){  //only updates previous light reading to be compared for change if 1 second has passed
+    previous_light_read = current_light_read;
+    last_light_update = millis();
+  }
+  
+  // setting the current state of the machine
+  if (gas_read > 180 && sudden_light_change == true){
+    current_state = multi_fault;
+  }
+
+  if (current_state == active_monitor && gas_read>180){
+    current_state = gas_alert;
+  }
+
+  if (current_state ==active_monitor && sudden_light_change == true){
+    current_state = blackout
+  }
+
+
+  switch(current_state){
+    case multi_fault:
+    break;
+
+    case gas_alert :
+    break;
+
+    case blackout :
+    break;
+
+    default : //active monitor 
+    Wire.requestFrom(8,1);
+    int remotey_input = wire
+
+    current_state = active_monitor
+    break;
+  }
+
+
+
+
+
+}
+}
+
+
