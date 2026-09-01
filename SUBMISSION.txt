@@ -14,8 +14,7 @@ The LCD displays "Awaiting ritual"
 Press power button on the remote
 to switch between the data of gas sensor,photresistor,temperature sensor
 press 1 for displaying toxicity,2 for displaying Ambience,3 for displaying Temperature.
-#If you get into conditions like toxic purge,noctics protocol,cooked or multipleproblems detected
-press the power button again for resetting the alert.
+#If you get into condition cooked press the 0  for resetting the alert.
 
 
 In the first one i used nested if elses and later i modified it to switch cases which is way better.
