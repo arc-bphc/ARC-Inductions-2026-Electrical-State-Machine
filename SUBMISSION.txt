@@ -1,0 +1,20 @@
+My Name : KURUVA PUNEETH KUMAR
+MY ID :2026A3PS0441H
+MY PERSONAL EMAIL :puneethkumar9883@gmail.com
+MY COLLEGE MAIL :f20260441@hyderabad.bits-pilani.ac.in
+Tinkercad link : https://www.tinkercad.com/things/jED9t24cVUD-slave-master?sharecode=TEpcxFRIgCbrer5B39CuT7pf_2C1g9Kd6HEQe0OftiA
+
+-->Instructions :
+
+In the first after initiating it will show an error,ignore that and after that it will just work fine.
+
+#At standby mode:
+The LCD displays "Awaiting ritual"
+#To  go into Active Monitoring Mode:
+Press power button on the remote
+to switch between the data of gas sensor,photresistor,temperature sensor
+press 1 for displaying toxicity,2 for displaying Ambience,3 for displaying Temperature.
+#If you get into condition cooked press the 0  for resetting the alert.
+
+
+In the first one i used nested if elses and later i modified it to switch cases which is way better.
