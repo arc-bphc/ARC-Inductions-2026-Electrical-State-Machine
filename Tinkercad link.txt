@@ -1,0 +1,9 @@
+The tinkercad link:
+https://www.tinkercad.com/things/lK3XshWdHkc-arc-inductions-2026-electrical-state-machine?sharecode=JLXvvBEVzDOQ5WTpyKKpf0Xih3Gr_1P59YeOOGnn3is
+
+NOTE:
+    IR BUTTONS:
+        Play/Pause button : Shifts from "Awaiting Ritual" to sensor readings
+        0 button :  Shifts between Light and Gas data
+        1 button : Exits from "Cooked" state
+            {if u try to reset before bringing the temp below 45 degrees,the senior monitor displays a message telling you that the temp is still too high}
