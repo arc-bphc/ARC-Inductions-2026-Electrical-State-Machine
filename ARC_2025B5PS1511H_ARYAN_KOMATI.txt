@@ -1,0 +1,319 @@
+ARC
+
+TINKERCAD LINK:- https://www.tinkercad.com/things/0eQhLsygZnK-aryankomati2025b5ps1511helectronicstask1?sharecode=JLXottTqiH1ATp_75QcPfS2-CqebYzysx_KhdHOkG3I 
+
+
+UNO1:-
+
+#include <Servo.h>
+#include <Wire.h>
+
+Servo myServo;
+
+int TMP_value;
+float TMP_voltage;
+int LDR_value;
+float TMP_temp;
+int receivedCommand;
+int state = 0;
+int Gas_value;
+int Gas_percentage;
+int LDR_percentage;
+int change = 0;
+int tempReset =0;
+
+int previousLDR = 100;
+int blackoutThreshold = 55;
+int previousState = 0;
+int Gas_adjusted;
+
+void setup()
+{
+  Wire.begin();
+  Serial.begin(9600);
+  myServo.attach(9);
+  myServo.write(0);
+}
+
+void loop()
+{
+  TMP_value = analogRead(A1);
+  Gas_value = analogRead(A2);
+  TMP_voltage = TMP_value * (5.0/1023.0);
+  TMP_temp = (TMP_voltage - 0.5)*100;
+
+  LDR_value = analogRead(A0);
+  LDR_percentage = map(LDR_value, 0, 1023, 0, 100);
+  Serial.println(LDR_percentage);
+
+  delay(500);
+
+  Serial.print("Gas raw: ");
+  Serial.println(Gas_value);
+
+  Gas_percentage = map(Gas_value, 85, 700, 0, 100);
+  Gas_percentage = constrain(Gas_percentage, 0, 100);
+  Gas_adjusted = Gas_value - 487;
+
+  Serial.print("Gas %: ");
+  Serial.println(Gas_percentage);
+
+
+  if (state == 3 && LDR_percentage >= 55)
+  {
+    state = 0;
+    previousLDR = LDR_percentage;
+  }
+
+
+  Wire.requestFrom(8, 1);
+
+  if (Wire.available())
+  {
+    receivedCommand = Wire.read();
+    Serial.println(receivedCommand);
+  }
+
+
+  if (receivedCommand == 0 && state!=3 && state!=4)
+  {
+    state = 1;
+    change = 1;
+  }
+
+  else
+  {
+   if (state != 3 && previousLDR - LDR_percentage >= blackoutThreshold)
+{
+  if (Gas_adjusted > 180)
+  {
+    state = 5;
+    change = 1;
+    Serial.println("MULTIPLE PROBLEMS");
+  }
+  else
+  {
+    state = 3;
+    change = 1;
+    Serial.println("BLACKOUT DETECTED");
+  }
+}
+    
+    if (state != 4 && state != 3)
+{
+  if (state == 2 && Gas_adjusted< 130)
+  {
+    state = 1;
+    change = 1;
+  }
+
+  else if (state != 2 && Gas_adjusted > 180)
+  {
+    state = 2;
+    change = 1;
+  }
+}
+
+    if(TMP_temp > 45 && tempReset==0)
+    {
+      if(state != 4){
+        previousState = state;
+      
+      state = 4;
+      myServo.write(180);
+      change = 1;
+        Serial.println("EXTREMIS");}
+      
+      if(receivedCommand == 12 && state ==4){
+        state = previousState;
+        myServo.write(0);
+        change = 1;
+        tempReset=1;
+        
+        }
+      
+      
+      
+        
+    }
+    if(TMP_temp<=45){
+      tempReset =0;}
+  }
+
+
+  if(change == 1)
+  {
+    Wire.beginTransmission(8);
+
+    Wire.write(LDR_percentage);
+    Wire.write(Gas_percentage);
+    Wire.write(state);
+
+    Wire.endTransmission();
+  }
+
+  Serial.println(state);
+}
+
+UNO 2:-
+
+#include <LiquidCrystal_I2C.h>
+#include <Wire.h>
+LiquidCrystal_I2C lcd(0x27,16,2);
+#include <IRremote.h>
+
+int IR_RECEIVE_PIN = 6;
+int command = 255;
+int displayMode = 0;
+int receivedLDR;
+int receivedGas;
+int c = 0;
+int s = 0;
+int state = 0;
+int blackoutReference = 55;
+int buzzer = 10;
+
+void setup()
+{
+  
+  Serial.begin(9600);
+  IrReceiver.begin(IR_RECEIVE_PIN, ENABLE_LED_FEEDBACK);
+  Wire.begin(8);
+  Wire.onRequest(sendData);
+  Wire.onReceive(receiveData);
+  lcd.init();
+  lcd.backlight();
+  lcd.setCursor(0, 0);
+  lcd.print("AWAITING RITUAL");
+  pinMode(buzzer, OUTPUT);
+  noTone(buzzer);
+}
+
+void loop()
+{
+  if (IrReceiver.decode())
+  {
+    Serial.println(IrReceiver.decodedIRData.command);
+    command = IrReceiver.decodedIRData.command;
+    
+    
+    if (command == 17)
+    {
+      displayMode = displayMode + 1;
+      Serial.println("TOGGLE DISPLAY");
+    }
+    
+    IrReceiver.resume();
+  }
+  if(state != 5)
+{
+  noTone(buzzer);
+}
+
+  
+  if(state == 5)
+{
+  tone(buzzer, 1000);
+
+  if(c == 0 || c == 1 || c == 2 || c == 3 || c == 4 || c == 5)
+  {
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("MULTIPLE");
+    lcd.setCursor(0,1);
+    lcd.print("PROBLEMS");
+    c = 6;
+  }
+}
+  else if(state == 4)
+  {
+    if(c == 0 || c == 1 || c == 2 || c == 4||c==5||c==6)
+    {
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("COOKED");
+      c = 3;
+    }
+  }
+  else if(state == 2)
+{
+  if(c == 0 || c == 1 || c == 2 || c == 3 || c == 4||c==6)
+  {
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("TOXIC PURGE");
+    c = 5;
+  }
+}
+
+  else if(state == 3)
+  {
+    if(c == 0 || c == 1 || c == 3 || c == 4||c==5||c==6)
+    {
+      lcd.clear();
+      lcd.setCursor(0,0);
+      lcd.print("NOCTIS PROTOCOL");
+      c = 2;
+    }
+  }
+
+  else if(state == 1)
+  {
+    if (displayMode % 2 == 0)
+    {
+      if(c == 0 || c == 2 || c == 3 || c == 4||c==5||c==6)
+      {
+        lcd.clear();
+        lcd.setCursor(0,0);
+        lcd.print("LDR: ");
+        lcd.print(receivedLDR);
+        c = 1;
+      }
+    }
+    else
+    {
+      if(c == 1 || c == 2 || c == 3 || c == 4||c==5||c==6)
+      {
+        lcd.clear();
+        lcd.setCursor(0,0);
+        lcd.print("GAS: ");
+        lcd.print(receivedGas);
+        c = 0;
+      }
+    }
+  }
+
+  else if(state == 0)
+  {
+    if(c == 0 || c == 1 || c == 2 || c == 3||c==5||c==6)
+    {
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("AWAITING RITUAL");
+      c = 4;
+    }
+  }
+}
+
+void sendData()
+{
+  Wire.write(command);
+  command = 255;
+}
+
+void receiveData(int numberOfBytes)
+{
+  receivedLDR = Wire.read();
+  receivedGas = Wire.read();
+
+  state = Wire.read();
+
+  Serial.print("LDR: ");
+  Serial.println(receivedLDR);
+
+  Serial.print("Gas: ");
+  Serial.println(receivedGas);
+
+  Serial.print("SENDING STATE: ");
+  Serial.println(state);
+}
