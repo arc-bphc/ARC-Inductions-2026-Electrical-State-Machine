@@ -1,0 +1,239 @@
+tinkercad link:https://www.tinkercad.com/things/fku5ip1Zahw-arc-inductions-1?sharecode=K5svtGEHlCstxRlRGJwZlEvmwWFDcTz7hm2x1VZiULU
+
+
+====================================================================
+MASTER (SENSOR HUB) - CORRECTED CODE
+====================================================================
+
+#include <Wire.h>
+#include <Servo.h>
+
+#define SLAVE_ADDR 0x08
+
+// Pin Definitions
+const int SERVO_PIN  = 12;
+const int BUZZER_PIN = 13;
+const int PHOTO_PIN  = A0;
+const int TEMP_PIN   = A1;
+const int GAS_PIN    = A2;
+
+// Thresholds (centralized so the enter/exit deadbands are easy to tune together)
+const int GAS_HIGH   = 180;  // enter Gas Alert
+const int GAS_LOW    = 130;  // exit Gas Alert (hysteresis)
+const int LIGHT_LOW  = 100;  // enter Blackout Alert
+const int LIGHT_HIGH = 130;  // exit Blackout Alert (hysteresis)
+const float TEMP_HIGH = 45.0;
+
+Servo emergencyServo;
+
+// Fixed 6-byte struct matching the Slave payload
+struct SensorData {
+  int16_t state;
+  int16_t ldrVal;
+  int16_t gasVal;
+};
+SensorData data;
+
+int currentState = 0; // Starts in State 0: Standby
+
+void setup() {
+  emergencyServo.attach(SERVO_PIN);
+  emergencyServo.write(0);
+  pinMode(BUZZER_PIN, OUTPUT);
+  pinMode(PHOTO_PIN, INPUT);
+  pinMode(GAS_PIN, INPUT);
+  pinMode(TEMP_PIN, INPUT);
+  Wire.begin(); // Start I2C bus as Master
+}
+
+void loop() {
+  // 1. Read All Sensors
+  int photoVal = analogRead(PHOTO_PIN);
+  int gasVal   = analogRead(GAS_PIN);
+  int rawTemp  = analogRead(TEMP_PIN);
+
+  // Convert raw TMP36 voltage reading to Celsius
+  float voltage = rawTemp * (5.0 / 1023.0);
+  float tempC = (voltage - 0.5) * 100.0;
+
+  // 2. Poll Slave for incoming IR Commands
+  if (Wire.requestFrom(SLAVE_ADDR, 1)) {
+    if (Wire.available()) {
+      int command = Wire.read();
+      if (command == 0x01 && currentState == 0) {
+        currentState = 1; // Stage 0 -> Stage 1 Activation
+      } else if (command == 0x02 && currentState == 4) {
+        currentState = 1; // Manual Reset from Stage 4
+      }
+    }
+  }
+
+  // Precompute "fault active" flags with hysteresis baked in, so states
+  // 2/3/5 all use the same enter/exit logic instead of raw one-shot thresholds.
+  bool gasFault   = (currentState == 2 || currentState == 5) ? (gasVal   >= GAS_LOW)   : (gasVal   > GAS_HIGH);
+  bool lightFault = (currentState == 3 || currentState == 5) ? (photoVal <= LIGHT_HIGH) : (photoVal < LIGHT_LOW);
+
+  // 3. Priority State Machine Evaluation
+  if (tempC > TEMP_HIGH) {
+    currentState = 4; // Temperature Emergency (Highest Priority)
+  }
+  else if (currentState == 4) {
+    // Hold State 4 until manual IR reset command (0x02)
+  }
+  else if (gasFault && lightFault) {
+    currentState = 5; // Multi-Fault State
+  }
+  else if (gasFault) {
+    currentState = 2; // Gas Alert
+  }
+  else if (lightFault) {
+    currentState = 3; // Blackout Alert
+  }
+  else if (currentState != 0) {
+    currentState = 1; // Active Monitoring (no faults, hysteresis cleared)
+  }
+
+  // 4. Actuator Outputs
+  emergencyServo.write(currentState == 4 ? 180 : 0);
+
+  if (currentState == 5) {
+    tone(BUZZER_PIN, 1000); // Continuous piezo buzzer sound
+  } else {
+    noTone(BUZZER_PIN);
+  }
+
+  // 5. Transmit Sensor Data Struct to Slave
+  data.state  = currentState;
+  data.ldrVal = photoVal;
+  data.gasVal = gasVal;
+  Wire.beginTransmission(SLAVE_ADDR);
+  Wire.write((uint8_t*)&data, sizeof(data));
+  Wire.endTransmission();
+
+  delay(200);
+}
+
+
+====================================================================
+SLAVE (LCD/IR DISPLAY UNIT) - CORRECTED CODE
+====================================================================
+
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <IRremote.h>
+
+#define SLAVE_ADDR 0x08
+#define IR_PIN 11
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+struct SensorData {
+  int16_t state;
+  int16_t ldrVal;
+  int16_t gasVal;
+};
+
+volatile SensorData receivedData;
+volatile uint8_t pendingCommand = 0x00;
+
+bool showGasView = false;
+int16_t lastState = -1;
+
+// Print a string padded/truncated to exactly 16 chars so old
+// characters on the row are always fully overwritten (no leftover
+// digits when a new value has fewer characters than the old one).
+void lcdPrintLine(uint8_t row, const String &text) {
+  String line = text;
+  if (line.length() > 16) line = line.substring(0, 16);
+  while (line.length() < 16) line += ' ';
+  lcd.setCursor(0, row);
+  lcd.print(line);
+}
+
+void setup() {
+  Wire.begin(SLAVE_ADDR);
+  Wire.onReceive(receiveData);
+  Wire.onRequest(sendData);
+
+  IrReceiver.begin(IR_PIN, ENABLE_LED_FEEDBACK);
+
+  lcd.init();
+  lcd.backlight();
+  lcd.clear();
+}
+
+void loop() {
+  // Snapshot the shared struct atomically so we never mix an old and
+  // new field if an I2C interrupt lands mid-read.
+  SensorData localData;
+  noInterrupts();
+  localData = receivedData;
+  interrupts();
+
+  // 1. Read IR Remote Inputs
+  if (IrReceiver.decode()) {
+    bool isRepeat = IrReceiver.decodedIRData.flags & IRDATA_FLAGS_IS_REPEAT;
+    if (!isRepeat) {
+      uint32_t command = IrReceiver.decodedIRData.command;
+      if (command == 0x01) {
+        pendingCommand = 0x01;
+      } else if (command == 0x02) {
+        pendingCommand = 0x02;
+      } else if (command == 0x03 && localData.state == 1) {
+        showGasView = !showGasView;
+        lcd.clear();
+      }
+    }
+    IrReceiver.resume();
+  }
+
+  // 2. Clear Screen only when entering a new state
+  if (localData.state != lastState) {
+    lcd.clear();
+    lastState = localData.state;
+  }
+
+  // 3. Render State Display
+  switch (localData.state) {
+    case 0:
+      lcdPrintLine(0, "AWAITING RITUAL");
+      break;
+    case 1:
+      if (showGasView) {
+        lcdPrintLine(0, "Gas: " + String(localData.gasVal));
+      } else {
+        lcdPrintLine(0, "Light: " + String(localData.ldrVal));
+      }
+      break;
+    case 2:
+      lcdPrintLine(0, "TOXIC PURGE");
+      break;
+    case 3:
+      lcdPrintLine(0, "NOCTIS PROTOCOL");
+      break;
+    case 4:
+      lcdPrintLine(0, "COOKED");
+      break;
+    case 5:
+      lcdPrintLine(0, "MULTIPLE");
+      lcdPrintLine(1, "PROBLEMS DETECT");
+      break;
+    default:
+      lcdPrintLine(0, "STATE ERROR");
+      lcdPrintLine(1, String(localData.state));
+      break;
+  }
+
+  delay(200);
+}
+
+void receiveData(int bytes) {
+  if (bytes == sizeof(SensorData)) {
+    Wire.readBytes((char *)&receivedData, sizeof(SensorData));
+  }
+}
+
+void sendData() {
+  Wire.write(pendingCommand);
+  pendingCommand = 0x00;
+}
