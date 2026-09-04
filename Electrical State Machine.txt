@@ -5,3 +5,8 @@ BITS Email: f20261049@hyderabad.bits-pilani.ac.in
 Link to the Tinkercad Project
 
 https://www.tinkercad.com/things/32fvZHI5xFI-copy1-of-arc-trial3?sharecode=8UmUMzd6CNHDxehBVryQVZW8_ucQRVyM3MGO8Lll4As
+
+IR Remote Operations
+1: Activate
+2:Toggle Between Light and Gas
+3: Reset in case of Temperature Emergency
