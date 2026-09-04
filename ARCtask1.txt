@@ -1,0 +1,10 @@
+ARC EE Task1
+
+electrical state machine-tinkercad
+
+https://www.tinkercad.com/things/jBBuGiI5XCA-task1?sharecode=IXTCkxl9Av25Kr3RLELEbPxy2H2p78C29QfzE9IsjO4
+
+Note:
+Press power on button to start the circuit
+press "1" to change between displaying light and gas data
+press "2" after lowering temp to get rid of "cooked" state 
