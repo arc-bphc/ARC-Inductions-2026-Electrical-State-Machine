@@ -1,0 +1,10 @@
+Arduino Master-Slave Sensor Monitoring System
+
+Tinkercad circuit link: https://www.tinkercad.com/things/9XtIvaBu5BT-mananjain2026a3ps0350h
+
+Notes:
+- Master (Sensor) Arduino runs master_sensor_arduino.ino
+- Slave (Display) Arduino runs slave_display_arduino.ino
+- I2C used for Master<->Slave communication (SDA/SCL, common GND)
+- 1k ohm pulldown resistor used on gas sensor analog pin per addendum
+- LCD type used: I2C
