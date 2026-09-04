@@ -1,0 +1,215 @@
+// Tinkercad Project Link: https://www.tinkercad.com/things/f8hy3SG05Pn/editel?sharecode=vJg85u3bfFCyQWUfcMoIrmMFW1nPTtoqqEAUb2_I4Nw
+
+// ============================================================================
+// MASTER ARDUINO CODE
+// ============================================================================
+#include <Wire.h>
+#include <Servo.h>
+
+#define SLAVE_ADDR 8
+
+#define LDR_PIN A0
+#define GAS_PIN A1
+#define TEMP_PIN A2
+#define BUZZER_PIN 8
+#define SERVO_PIN 9
+
+#define STATE_STANDBY        0
+#define STATE_ACTIVE         1
+#define STATE_GAS_ALERT      2
+#define STATE_BLACKOUT       3
+#define STATE_TEMP_EMERGENCY 4
+#define STATE_MULTIFAULT     5
+
+Servo ventServo;
+int currentState = STATE_STANDBY;
+int lastLdrValue = 0;
+
+void setup() {
+  Wire.begin();
+  ventServo.attach(SERVO_PIN);
+  ventServo.write(0);
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+  
+  lastLdrValue = analogRead(LDR_PIN);
+}
+
+void loop() {
+  int buttonPress = 0;
+  Wire.requestFrom(SLAVE_ADDR, 1);
+  if (Wire.available()) {
+    buttonPress = Wire.read();
+  }
+
+  if (buttonPress == 2 && currentState == STATE_STANDBY) {
+    currentState = STATE_ACTIVE;
+  } else if (buttonPress == 3) {
+    currentState = STATE_STANDBY;
+  }
+
+  int ldrVal = analogRead(LDR_PIN);
+  int gasVal = analogRead(GAS_PIN);
+  
+  int rawTemp = analogRead(TEMP_PIN);
+  float voltage = rawTemp * (5.0 / 1024.0);
+  float tempC = (voltage - 0.5) * 100.0;
+
+  if (currentState != STATE_STANDBY) {
+    bool isTempEmergency = (tempC > 45.0);
+    bool isGasAlert = (gasVal > 450);
+    bool isBlackout = (ldrVal < 100 && (lastLdrValue - ldrVal) > 150);
+
+    if (isTempEmergency) {
+      currentState = STATE_TEMP_EMERGENCY;
+    } else if (isGasAlert && isBlackout) {
+      currentState = STATE_MULTIFAULT;
+    } else if (isGasAlert) {
+      currentState = STATE_GAS_ALERT;
+    } else if (isBlackout) {
+      currentState = STATE_BLACKOUT;
+    } else {
+      currentState = STATE_ACTIVE;
+    }
+  }
+
+  if (currentState == STATE_TEMP_EMERGENCY) {
+    ventServo.write(180);
+  } else {
+    ventServo.write(0);
+  }
+
+  if (currentState == STATE_MULTIFAULT) {
+    tone(BUZZER_PIN, 1000);
+  } else {
+    noTone(BUZZER_PIN);
+  }
+
+  Wire.beginTransmission(SLAVE_ADDR);
+  Wire.write(currentState);
+  Wire.write(highByte(gasVal));
+  Wire.write(lowByte(gasVal));
+  Wire.write((int)tempC);
+  Wire.endTransmission();
+
+  lastLdrValue = ldrVal;
+  delay(200);
+}
+
+// ============================================================================
+// SLAVE ARDUINO CODE
+// ============================================================================
+#include <Wire.h>
+#include <LiquidCrystal.h>
+#include <IRremote.h>
+
+#define SLAVE_ADDR 8
+#define IR_PIN 7
+
+LiquidCrystal lcd(12, 10, 5, 4, 3, 2);
+
+volatile int lastButton = 0;
+volatile byte masterState = 0;
+volatile int gasVal = 0;
+volatile int tempC = 0;
+
+bool displayToggle = false;
+unsigned long lastDisplayUpdate = 0;
+
+void setup() {
+  Wire.begin(SLAVE_ADDR);
+  Wire.onReceive(receiveData);
+  Wire.onRequest(sendButtonPress);
+  
+  IrReceiver.begin(IR_PIN);
+  
+  lcd.begin(16, 2);
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("AWAITING RITUAL");
+}
+
+void loop() {
+  if (IrReceiver.decode()) {
+    uint32_t rawCode = IrReceiver.decodedIRData.decodedRawData;
+    
+    if (rawCode != 0 && lastButton == 0) {
+      if (masterState == 0) {
+        lastButton = 2;
+      } else {
+        displayToggle = !displayToggle;
+        lastButton = 1;
+      }
+    }
+    IrReceiver.resume();
+  }
+
+  if (millis() - lastDisplayUpdate > 250) {
+    lastDisplayUpdate = millis();
+    lcd.clear();
+
+    switch (masterState) {
+      case 0:
+        lcd.setCursor(0, 0);
+        lcd.print("AWAITING RITUAL");
+        break;
+
+      case 4:
+        lcd.setCursor(0, 0);
+        lcd.print("COOKED");
+        break;
+
+      case 5:
+        lcd.setCursor(0, 0);
+        lcd.print("MULTIPLE PROBLEMS");
+        lcd.setCursor(0, 1);
+        lcd.print("DETECTED");
+        break;
+
+      case 2:
+        lcd.setCursor(0, 0);
+        lcd.print("TOXIC PURGE");
+        break;
+
+      case 3:
+        lcd.setCursor(0, 0);
+        lcd.print("NOCTIS PROTOCOL");
+        break;
+
+      case 1:
+      default:
+        if (!displayToggle) {
+          lcd.setCursor(0, 0);
+          lcd.print("STATUS: ACTIVE");
+          lcd.setCursor(0, 1);
+          lcd.print("TEMP: ");
+          lcd.print(tempC);
+          lcd.print("C");
+        } else {
+          lcd.setCursor(0, 0);
+          lcd.print("AIR PURITY:");
+          lcd.setCursor(0, 1);
+          lcd.print(gasVal > 450 ? "POOR " : "GOOD ");
+          lcd.print("(");
+          lcd.print(gasVal);
+          lcd.print(")");
+        }
+        break;
+    }
+  }
+}
+
+void sendButtonPress() {
+  Wire.write(lastButton);
+  lastButton = 0;
+}
+
+void receiveData(int howMany) {
+  if (howMany >= 4) {
+    masterState = Wire.read();
+    byte highG = Wire.read();
+    byte lowG = Wire.read();
+    gasVal = (highG << 8) | lowG;
+    tempC = Wire.read();
+  }
+}
