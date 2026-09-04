@@ -1,3 +1,4 @@
+
 # Arduino Master-Slave Sensor Monitoring System
 
 ## Project Overview
@@ -69,3 +70,6 @@ The system must operate strictly based on the following states and conditions:
 ## Changelog
 - Added pulldown resistor reccomendations
 - gas sensor threshold changed to 180 instead of 130
+
+https://www.tinkercad.com/things/i18LCPZ3mXq-thunder?sharecode=l4dYwm4GvB8qMcY6rqU-SVq1QeaMThSMbDHy8prVSds
+ae75286 (https://www.tinkercad.com/things/i18LCPZ3mXq-thunder?sharecode=l4dYwm4GvB8qMcY6rqU-SVq1QeaMThSMbDHy8prVSds)
