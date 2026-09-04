@@ -1,0 +1,14 @@
+HARI MOHAN SAMBYAL 2026A8PS1149H
+
+Tinker Cad Link
+
+https://www.tinkercad.com/things/bCYnLYZRhVm-electrical-state-machine-hari-mohan-sambyal-2026a8ps1148?sharecode=3u_J8lQhdWg8EIgRPTOLwSKJPHKY0C7wazADSbJz74Q
+
+
+Note 
+Please set i2c LCD screen address as 0x20
+please set i2c LCD screen type to PCF8574 based 
+(which only works with liqcrystal i2c library)
+
+
+
