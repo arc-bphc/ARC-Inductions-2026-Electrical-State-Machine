@@ -1,0 +1,186 @@
+
+/*  https://www.tinkercad.com/things/0Rurmatgtj5-glorious-esboo-fyyran?returnTo=https:%2F%2Fwww.tinkercad.com%2Fthings%2F0Rurmatgtj5-glorious-esboo-fyyran&sharecode=TTbCmsFV5Wn1gDaSPpZ1jAX3dG_iG5bFU3q-aRyTGIU   */
+
+
+-------------------------------------------------------------------------------------------------------------------------------
+Master
+
+#include <Wire.h>
+#include <Servo.h>
+#include <LiquidCrystal_I2C.h>
+
+LiquidCrystal_I2C lcd(0x20, 16, 2);
+
+const int ldrPin = A0;
+const int gasPin = A1;
+const int tempPin = A2;
+const int servoPin = 9;
+const int buzzerPin = 8;
+
+Servo ventServo;
+
+int state = 0;
+int lastLight = 1023;
+int gasBad = 0;
+int lightBad = 0;
+byte command = 0;
+int showGas = 0;
+
+void setup() {
+  Wire.begin();
+  pinMode(buzzerPin, OUTPUT);
+  ventServo.attach(servoPin);
+  ventServo.write(0);
+  lastLight = analogRead(ldrPin);
+
+  lcd.init();
+  lcd.backlight();
+  lcd.print("AWAITING RITUAL");
+}
+
+void loop() {
+  int lightVal = analogRead(ldrPin);
+  int gasVal = analogRead(gasPin);
+  int tempReading = analogRead(tempPin);
+  float voltage = tempReading * 5.0 / 1023.0;
+  float tempC = (voltage - 0.5) * 100.0;
+
+  Wire.requestFrom(8, 1);
+  if (Wire.available()) {
+    command = Wire.read();
+  }
+
+  if (command == 2) {
+    showGas = !showGas;
+  }
+
+  if (gasVal > 180) gasBad = 1;
+  if (gasVal < 130) gasBad = 0;
+
+  if (lastLight - lightVal > 500) lightBad = 1;
+  if (lightVal > 300) lightBad = 0;
+  lastLight = lightVal;
+
+  if (state == 4) {
+    if (command == 3) state = 1;
+  } else if (tempC > 45.0) {
+    state = 4;
+  } else if (gasBad == 1 && lightBad == 1) {
+    state = 5;
+  } else if (gasBad == 1) {
+    state = 2;
+  } else if (lightBad == 1) {
+    state = 3;
+  } else if (state != 0) {
+    state = 1;
+  }
+
+  if (state == 0 && command == 1) {
+    state = 1;
+  }
+
+  if (state == 4) {
+    ventServo.write(180);
+  } else {
+    ventServo.write(0);
+  }
+
+  if (state == 5) {
+    tone(buzzerPin, 1000);
+  } else {
+    noTone(buzzerPin);
+  }
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+
+  if (state == 0) {
+    lcd.print("AWAITING RITUAL");
+  } else if (state == 2) {
+    lcd.print("TOXIC PURGE");
+  } else if (state == 3) {
+    lcd.print("NOCTIS PROTOCOL");
+  } else if (state == 4) {
+    lcd.print("COOKED");
+  } else if (state == 5) {
+    lcd.print("MULTIPLE PROBLEMS");
+  } else if (state == 1) {
+    if (showGas == 0) {
+      lcd.print("LIGHT LEVEL:");
+      lcd.setCursor(0, 1);
+      lcd.print(lightVal);
+    } else {
+      lcd.print("AIR PURITY:");
+      lcd.setCursor(0, 1);
+      lcd.print(gasVal);
+    }
+  }
+
+  command = 0;
+  delay(300);
+}
+
+
+
+
+
+
+---------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+Slave 
+
+#include <Wire.h>
+#include <IRremote.hpp>
+
+const int irPin = 2;
+byte command = 0;
+
+void setup() {
+  Wire.begin(8);
+  Wire.onRequest(sendCommand);
+  IrReceiver.begin(irPin);
+}
+
+void loop() {
+  if (IrReceiver.decode()) {
+    unsigned long code = IrReceiver.decodedIRData.decodedRawData;
+
+    if (code == 0xEF10BF00) {
+      command = 1;
+    }
+    if (code == 0xEE11BF00) {
+      command = 2;
+    }
+    if (code == 0xED12BF00) {
+      command = 3;
+    }
+
+    IrReceiver.resume();
+  }
+}
+
+void sendCommand() {
+  Wire.write(command);
+  command = 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
